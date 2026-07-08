@@ -8,6 +8,7 @@ Author: Opus
 from __future__ import annotations
 
 import asyncio
+import os
 import tempfile
 from pathlib import Path
 
@@ -29,6 +30,7 @@ async def speak(text: str, voice: str = "en-US-AriaNeural", play: bool = True) -
     """
     # Create temp file that persists until explicitly deleted
     fd, path_str = tempfile.mkstemp(suffix=".mp3")
+    os.close(fd)  # Close fd immediately — we only need the path
     path = Path(path_str)
 
     # Generate speech
