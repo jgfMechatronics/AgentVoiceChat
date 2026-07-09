@@ -91,12 +91,9 @@ class PauseController:
                 now_paused = self.toggle()
                 if now_paused:
                     print("\n⏸️  PAUSED (press Space to resume)")
-                    if TONES_AVAILABLE:
-                        play_tone_paused()
                 else:
                     print("▶️  RESUMED")
-                    if TONES_AVAILABLE:
-                        play_tone_resumed()
+                # NOTE: Tones moved to main loop to avoid sounddevice threading issues
 
         self._listener = pynput_keyboard.Listener(on_press=on_press)
         self._listener.daemon = True
@@ -162,10 +159,19 @@ async def voice_chat_loop(
     print("Say 'quit' or 'exit' to end the session.")
     print("Ctrl+C to force quit.\n")
 
+    was_paused = False
     while True:
         try:
             # Check if paused before starting to listen
-            pause_ctrl.wait_if_paused()
+            if pause_ctrl.is_paused:
+                if not was_paused and TONES_AVAILABLE:
+                    play_tone_paused()
+                was_paused = True
+                pause_ctrl.wait_if_paused()
+                # Just resumed
+                if TONES_AVAILABLE:
+                    play_tone_resumed()
+            was_paused = False
 
             if use_vad:
                 # VAD mode: hands-free, auto-detect speech end

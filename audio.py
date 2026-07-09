@@ -56,8 +56,13 @@ def play_mp3(path: Path) -> None:
     Blocks until playback is complete.
     Raises subprocess.CalledProcessError if mpg123 is not installed.
     """
-    # stdin from /dev/null prevents mpg123 from capturing keyboard shortcuts
-    subprocess.run(["mpg123", "-q", str(path)], check=True, stdin=subprocess.DEVNULL)
+    # start_new_session=True detaches from terminal, preventing mpg123 keyboard capture
+    subprocess.run(
+        ["mpg123", "-q", str(path)],
+        check=True,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    )
 
 
 # ---------------------------------------------------------------------------

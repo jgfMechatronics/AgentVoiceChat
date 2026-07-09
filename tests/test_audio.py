@@ -19,6 +19,7 @@ class TestPlayMp3:
             ["mpg123", "-q", str(test_file)],
             check=True,
             stdin=subprocess.DEVNULL,
+            start_new_session=True,
         )
 
     def test_passes_check_true(self, tmp_path):
