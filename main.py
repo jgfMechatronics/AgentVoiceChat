@@ -18,8 +18,11 @@ from stt import transcribe
 from tts import speak
 from agent.letta import LettaAdapter
 
+# Default speech rate - +20% faster than normal for better conversational flow
+DEFAULT_RATE = "+20%"
 
-async def voice_chat_loop(config: VoiceChatConfig) -> None:
+
+async def voice_chat_loop(config: VoiceChatConfig, rate: str = DEFAULT_RATE) -> None:
     """Main voice chat loop."""
     backend = LettaAdapter(config.letta_base_url)
 
@@ -61,7 +64,7 @@ async def voice_chat_loop(config: VoiceChatConfig) -> None:
             # Check for exit commands
             if text.lower().strip() in ("quit", "exit", "goodbye", "bye"):
                 print("👋 Goodbye!")
-                await speak("Goodbye!", config.voice)
+                await speak("Goodbye!", config.voice, rate)
                 break
 
             # Send to agent
@@ -71,7 +74,7 @@ async def voice_chat_loop(config: VoiceChatConfig) -> None:
 
             # Speak the response
             print("🔊 Speaking...")
-            await speak(response, config.voice)
+            await speak(response, config.voice, rate)
 
         except KeyboardInterrupt:
             print("\n👋 Interrupted. Goodbye!")
@@ -105,8 +108,13 @@ Examples:
     )
     parser.add_argument(
         "--voice",
-        default="en-US-AriaNeural",
-        help="edge-tts voice name (default: en-US-AriaNeural / Opus's voice)",
+        default="en-US-JennyNeural",
+        help="edge-tts voice name (default: en-US-JennyNeural / Opus's voice)",
+    )
+    parser.add_argument(
+        "--speed",
+        default=DEFAULT_RATE,
+        help=f"Speech rate adjustment, e.g. '+20%%', '+50%%', '-10%%' (default: {DEFAULT_RATE})",
     )
     parser.add_argument(
         "--whisper-model",
@@ -131,7 +139,7 @@ Examples:
 
     # Run the async loop
     try:
-        asyncio.run(voice_chat_loop(config))
+        asyncio.run(voice_chat_loop(config, args.speed))
     except KeyboardInterrupt:
         print("\n👋 Goodbye!")
         sys.exit(0)

@@ -57,13 +57,13 @@ class TestSpeak:
         await speak("Hello", play=False)
         mock_os_close.assert_called_once_with(999)
 
-    async def test_creates_communicate_with_text_and_voice(
+    async def test_creates_communicate_with_text_voice_and_rate(
         self, mock_edge_tts, mock_play_mp3, mock_tempfile, mock_os_close
     ):
         from tts import speak
 
-        await speak("Hello world", voice="en-GB-SoniaNeural", play=False)
-        mock_edge_tts.Communicate.assert_called_once_with("Hello world", "en-GB-SoniaNeural")
+        await speak("Hello world", voice="en-GB-SoniaNeural", rate="+30%", play=False)
+        mock_edge_tts.Communicate.assert_called_once_with("Hello world", "en-GB-SoniaNeural", rate="+30%")
 
     async def test_saves_to_temp_path(
         self, mock_edge_tts, mock_play_mp3, mock_tempfile, mock_os_close
@@ -97,13 +97,13 @@ class TestSpeak:
         result = await speak("Hello", play=False)
         assert result == Path("/tmp/test_audio.mp3")
 
-    async def test_default_voice_is_aria(
+    async def test_defaults_voice_aria_and_rate_plus_20(
         self, mock_edge_tts, mock_play_mp3, mock_tempfile, mock_os_close
     ):
         from tts import speak
 
         await speak("Hello", play=False)
-        mock_edge_tts.Communicate.assert_called_once_with("Hello", "en-US-AriaNeural")
+        mock_edge_tts.Communicate.assert_called_once_with("Hello", "en-US-AriaNeural", rate="+20%")
 
 
 class TestSpeakSync:

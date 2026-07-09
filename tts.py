@@ -17,12 +17,13 @@ import edge_tts
 from audio import play_mp3
 
 
-async def speak(text: str, voice: str = "en-US-AriaNeural", play: bool = True) -> Path:
+async def speak(text: str, voice: str = "en-US-AriaNeural", rate: str = "+20%", play: bool = True) -> Path:
     """Convert text to speech and optionally play it.
 
     Args:
         text: The text to speak.
         voice: edge-tts voice name (see https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list)
+        rate: Speech rate adjustment (e.g., "+20%", "-10%", "+50%"). Default is +20% faster.
         play: If True, play the audio immediately after generation.
 
     Returns:
@@ -34,7 +35,7 @@ async def speak(text: str, voice: str = "en-US-AriaNeural", play: bool = True) -
     path = Path(path_str)
 
     # Generate speech
-    communicate = edge_tts.Communicate(text, voice)
+    communicate = edge_tts.Communicate(text, voice, rate=rate)
     await communicate.save(str(path))
 
     if play:
@@ -43,9 +44,9 @@ async def speak(text: str, voice: str = "en-US-AriaNeural", play: bool = True) -
     return path
 
 
-def speak_sync(text: str, voice: str = "en-US-AriaNeural", play: bool = True) -> Path:
+def speak_sync(text: str, voice: str = "en-US-AriaNeural", rate: str = "+20%", play: bool = True) -> Path:
     """Synchronous wrapper for speak()."""
-    return asyncio.run(speak(text, voice, play))
+    return asyncio.run(speak(text, voice, rate, play))
 
 
 if __name__ == "__main__":
