@@ -18,6 +18,20 @@ from stt import transcribe
 from tts import speak
 from agent.letta import LettaAdapter
 
+# Audio feedback tones — gracefully degrade if not implemented yet
+try:
+    from audio import play_tone_transcribed, play_tone_synthesizing, play_tone_speaking
+    TONES_AVAILABLE = True
+except ImportError:
+    TONES_AVAILABLE = False
+
+# VAD recording — gracefully degrade if not implemented yet
+try:
+    from audio import record_with_vad
+    VAD_AVAILABLE = True
+except ImportError:
+    VAD_AVAILABLE = False
+
 # Default speech rate - +20% faster than normal for better conversational flow
 DEFAULT_RATE = "+20%"
 
@@ -33,7 +47,12 @@ VOICE_CHAT_PREAMBLE = (
 VOICE_CHAT_TAG = "[VoiceChat]"
 
 
-async def voice_chat_loop(config: VoiceChatConfig, rate: str = DEFAULT_RATE) -> None:
+async def voice_chat_loop(
+    config: VoiceChatConfig,
+    rate: str = DEFAULT_RATE,
+    use_vad: bool = False,
+    vad_silence_seconds: float = 4.0,
+) -> None:
     """Main voice chat loop."""
     backend = LettaAdapter(config.letta_base_url)
 
@@ -58,17 +77,26 @@ async def voice_chat_loop(config: VoiceChatConfig, rate: str = DEFAULT_RATE) -> 
         print(f"⚠️  Preamble failed: {e}")
         # Continue anyway — preamble is nice-to-have
 
-    print("\nPress Enter to start recording, Enter again to stop.")
+    if use_vad:
+        print(f"\n🎤 VAD MODE: Speak freely, {vad_silence_seconds}s silence ends recording.")
+    else:
+        print("\nPress Enter to start recording, Enter again to stop.")
     print("Say 'quit' or 'exit' to end the session.")
     print("Ctrl+C to force quit.\n")
 
     while True:
         try:
-            # Wait for user to press Enter to start
-            input("🎙️  [Press Enter to start recording]")
-
-            # Record until Enter pressed again
-            audio = record_until_enter(config.sample_rate)
+            if use_vad:
+                # VAD mode: hands-free, auto-detect speech end
+                print("🎙️  Listening... (speak, then pause to send)")
+                audio = record_with_vad(
+                    sample_rate=config.sample_rate,
+                    silence_seconds=vad_silence_seconds,
+                )
+            else:
+                # Push-to-talk mode: Enter to start/stop
+                input("🎙️  [Press Enter to start recording]")
+                audio = record_until_enter(config.sample_rate)
 
             # Check if we got enough audio
             duration = len(audio) / config.sample_rate
@@ -79,6 +107,10 @@ async def voice_chat_loop(config: VoiceChatConfig, rate: str = DEFAULT_RATE) -> 
             # Transcribe
             print("🔄 Transcribing...")
             text = transcribe(audio, config.sample_rate, config.whisper_model)
+
+            # Tone: transcription complete
+            if TONES_AVAILABLE:
+                play_tone_transcribed()
 
             if not text.strip():
                 print("⚠️  No speech detected, try again.")
@@ -98,8 +130,15 @@ async def voice_chat_loop(config: VoiceChatConfig, rate: str = DEFAULT_RATE) -> 
             response = await backend.send_message(config.agent_id, tagged_message)
             print(f"💬 Agent: {response}")
 
+            # Tone: about to synthesize speech
+            if TONES_AVAILABLE:
+                play_tone_synthesizing()
+
             # Speak the response
             print("🔊 Speaking...")
+            # Tone: about to speak
+            if TONES_AVAILABLE:
+                play_tone_speaking()
             await speak(response, config.voice, rate)
 
         except KeyboardInterrupt:
@@ -153,8 +192,24 @@ Examples:
         default="http://localhost:8283",
         help="Letta server URL (default: http://localhost:8283)",
     )
+    parser.add_argument(
+        "--vad",
+        action="store_true",
+        help="Use Voice Activity Detection (hands-free mode). Requires VAD support.",
+    )
+    parser.add_argument(
+        "--vad-silence-seconds",
+        type=float,
+        default=4.0,
+        help="Seconds of silence to end recording in VAD mode (default: 4.0)",
+    )
 
     args = parser.parse_args()
+
+    # Check VAD availability if requested
+    if args.vad and not VAD_AVAILABLE:
+        print("❌ VAD mode requested but not available. Install VAD support or use Enter-to-stop mode.")
+        sys.exit(1)
 
     config = VoiceChatConfig(
         agent_id=args.agent_id,
@@ -165,7 +220,12 @@ Examples:
 
     # Run the async loop
     try:
-        asyncio.run(voice_chat_loop(config, args.speed))
+        asyncio.run(voice_chat_loop(
+            config,
+            rate=args.speed,
+            use_vad=args.vad,
+            vad_silence_seconds=args.vad_silence_seconds,
+        ))
     except KeyboardInterrupt:
         print("\n👋 Goodbye!")
         sys.exit(0)
