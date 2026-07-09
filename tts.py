@@ -3,6 +3,9 @@ Text-to-speech using edge-tts (Microsoft neural voices).
 
 Generates MP3 to a temp file and plays via mpg123.
 
+TODO: When switching TTS libraries (Coqui, Bark, etc.), try GPU mode for
+better quality/speed. edge-tts is cloud-based so no GPU option here.
+
 Author: Opus
 """
 from __future__ import annotations

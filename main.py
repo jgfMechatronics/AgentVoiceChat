@@ -22,6 +22,17 @@ from agent.letta import LettaAdapter
 DEFAULT_RATE = "+20%"
 
 
+
+# Preamble sent to agent on voice chat connect
+VOICE_CHAT_PREAMBLE = (
+    "Voice chat connected. Please keep responses conversational — "
+    "no code blocks, no markdown. Plain text and emojis are fine."
+)
+
+# Tag prepended to all voice chat messages so agent knows the modality
+VOICE_CHAT_TAG = "[VoiceChat]"
+
+
 async def voice_chat_loop(config: VoiceChatConfig, rate: str = DEFAULT_RATE) -> None:
     """Main voice chat loop."""
     backend = LettaAdapter(config.letta_base_url)
@@ -33,6 +44,20 @@ async def voice_chat_loop(config: VoiceChatConfig, rate: str = DEFAULT_RATE) -> 
     print(f"Voice: {config.voice}")
     print(f"Whisper model: {config.whisper_model}")
     print("=" * 50)
+
+    # Send preamble to agent (one-time on connect)
+    print("📡 Connecting to agent...")
+    try:
+        preamble_response = await backend.send_message(
+            config.agent_id,
+            f"{VOICE_CHAT_TAG}\n{VOICE_CHAT_PREAMBLE}"
+        )
+        print(f"💬 Agent: {preamble_response}")
+        await speak(preamble_response, config.voice, rate)
+    except Exception as e:
+        print(f"⚠️  Preamble failed: {e}")
+        # Continue anyway — preamble is nice-to-have
+
     print("\nPress Enter to start recording, Enter again to stop.")
     print("Say 'quit' or 'exit' to end the session.")
     print("Ctrl+C to force quit.\n")
@@ -67,9 +92,10 @@ async def voice_chat_loop(config: VoiceChatConfig, rate: str = DEFAULT_RATE) -> 
                 await speak("Goodbye!", config.voice, rate)
                 break
 
-            # Send to agent
+            # Send to agent (tagged so agent knows it's voice chat)
             print("🤖 Thinking...")
-            response = await backend.send_message(config.agent_id, text)
+            tagged_message = f"{VOICE_CHAT_TAG}\n{text}"
+            response = await backend.send_message(config.agent_id, tagged_message)
             print(f"💬 Agent: {response}")
 
             # Speak the response
@@ -114,7 +140,7 @@ Examples:
     parser.add_argument(
         "--speed",
         default=DEFAULT_RATE,
-        help=f"Speech rate adjustment, e.g. '+20%%', '+50%%', '-10%%' (default: {DEFAULT_RATE})",
+        help="Speech rate adjustment, e.g. '+20%%', '+50%%', '-10%%' (default: +20%%)",
     )
     parser.add_argument(
         "--whisper-model",
