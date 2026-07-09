@@ -1,4 +1,5 @@
 """Tests for audio recording/playback helpers."""
+import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
@@ -14,7 +15,11 @@ class TestPlayMp3:
             from audio import play_mp3
             play_mp3(test_file)
 
-        mock_run.assert_called_once_with(["mpg123", "-q", str(test_file)], check=True)
+        mock_run.assert_called_once_with(
+            ["mpg123", "-q", str(test_file)],
+            check=True,
+            stdin=subprocess.DEVNULL,
+        )
 
     def test_passes_check_true(self, tmp_path):
         """check=True ensures CalledProcessError is raised if mpg123 fails."""

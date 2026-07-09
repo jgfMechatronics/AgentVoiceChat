@@ -52,8 +52,8 @@ except ImportError:
 # Default speech rate - +20% faster than normal for better conversational flow
 DEFAULT_RATE = "+20%"
 
-# Pause hotkey ('p' to avoid collision with mpg123's space-for-play/pause)
-PAUSE_KEY = pynput_keyboard.KeyCode.from_char('p') if HOTKEY_AVAILABLE else None
+# Pause hotkey (Space — mpg123 keyboard disabled via stdin=/dev/null)
+PAUSE_KEY = pynput_keyboard.Key.space if HOTKEY_AVAILABLE else None
 
 
 class PauseController:
@@ -90,7 +90,7 @@ class PauseController:
             if key == PAUSE_KEY:
                 now_paused = self.toggle()
                 if now_paused:
-                    print("\n⏸️  PAUSED (press p to resume)")
+                    print("\n⏸️  PAUSED (press Space to resume)")
                     if TONES_AVAILABLE:
                         play_tone_paused()
                 else:
@@ -136,7 +136,7 @@ async def voice_chat_loop(
     print(f"Voice: {config.voice}")
     print(f"Whisper model: {config.whisper_model}")
     if HOTKEY_AVAILABLE:
-        print("Pause hotkey: p")
+        print("Pause hotkey: Space")
     print("=" * 50)
 
     # Start keyboard listener for pause hotkey
