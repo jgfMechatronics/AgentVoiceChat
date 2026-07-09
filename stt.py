@@ -2,6 +2,7 @@
 Speech-to-text using faster-whisper.
 
 Model is loaded lazily on first call (avoids slow startup for import-only use).
+Auto-detects CUDA and uses GPU if available, falls back to CPU.
 
 Author: Sonnet
 """
@@ -13,22 +14,39 @@ from faster_whisper import WhisperModel
 _model: WhisperModel | None = None
 
 
+def _detect_device() -> tuple[str, str]:
+    """Return (device, compute_type) for the best available hardware.
+
+    Tries CUDA first; falls back to CPU.
+    Returns:
+        ("cuda", "float16") if GPU is available, else ("cpu", "int8").
+    """
+    try:
+        import ctranslate2
+        if ctranslate2.get_cuda_device_count() > 0:
+            return "cuda", "float16"
+    except Exception:
+        pass
+    return "cpu", "int8"
+
+
 def _get_model(model_size: str) -> WhisperModel:
     global _model
     if _model is None:
-        print(f"Loading Whisper model '{model_size}' (first run may download)...")
-        _model = WhisperModel(model_size, device="cpu", compute_type="int8")
+        device, compute_type = _detect_device()
+        print(f"Loading Whisper model '{model_size}' on {device} (first run may download)...")
+        _model = WhisperModel(model_size, device=device, compute_type=compute_type)
         print("Model ready.")
     return _model
 
 
-def transcribe(audio: np.ndarray, sample_rate: int = 16000, model_size: str = "base") -> str:
+def transcribe(audio: np.ndarray, sample_rate: int = 16000, model_size: str = "large-v3-turbo") -> str:
     """Transcribe a float32 audio array to text.
 
     Args:
         audio: Float32 numpy array of audio samples (mono).
         sample_rate: Sample rate of the audio (Whisper expects 16000 Hz).
-        model_size: Whisper model size (tiny/base/small/medium/large).
+        model_size: Whisper model size. Defaults to large-v3-turbo (best quality/speed balance).
 
     Returns:
         Transcribed text, or empty string if nothing detected.
@@ -39,9 +57,6 @@ def transcribe(audio: np.ndarray, sample_rate: int = 16000, model_size: str = "b
 
 
 if __name__ == "__main__":
-    # Smoke test: transcribe a short sine wave (expect near-empty output)
-    import numpy as np
-
     print("STT smoke test — generating silent audio and transcribing...")
     silence = np.zeros(16000, dtype="float32")  # 1 second of silence
     result = transcribe(silence)
