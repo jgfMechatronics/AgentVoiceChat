@@ -94,3 +94,62 @@ def play_tone_speaking() -> None:
     """Two-pulse rising chirp: speech about to start playing."""
     _play_tone(frequency=880, duration=0.05)
     _play_tone(frequency=1100, duration=0.07)  # rising — "here it comes"
+
+
+# ---------------------------------------------------------------------------
+# VAD recording
+# ---------------------------------------------------------------------------
+
+def record_with_vad(
+    sample_rate: int = 16000,
+    silence_seconds: float = 4.0,
+    energy_threshold: float = 0.01,
+) -> np.ndarray:
+    """Record until silence_seconds of quiet audio is detected (hands-free mode).
+
+    Waits indefinitely for speech to begin, then ends after silence_seconds
+    of audio below energy_threshold. The threshold must be above zero to
+    avoid triggering on ambient noise.
+
+    Args:
+        sample_rate: Recording sample rate (Hz).
+        silence_seconds: Seconds of silence required to stop recording.
+        energy_threshold: RMS energy below which audio is considered silence.
+
+    Returns:
+        Float32 numpy array of recorded audio (mono), trailing silence trimmed.
+    """
+    chunk_duration = 0.1  # seconds per read chunk
+    chunk_size = int(sample_rate * chunk_duration)
+    silence_chunks_needed = int(silence_seconds / chunk_duration)
+
+    frames: list[np.ndarray] = []
+    silence_chunks = 0
+    speech_started = False
+
+    print(f"🎤 Listening... (speak now, {silence_seconds:.0f}s silence to stop)")
+
+    with sd.InputStream(samplerate=sample_rate, channels=1, dtype="float32") as stream:
+        while True:
+            chunk, _ = stream.read(chunk_size)
+            chunk = chunk.flatten()
+            frames.append(chunk)
+
+            rms = float(np.sqrt(np.mean(chunk ** 2)))
+
+            if rms > energy_threshold:
+                speech_started = True
+                silence_chunks = 0
+            elif speech_started:
+                silence_chunks += 1
+                if silence_chunks >= silence_chunks_needed:
+                    break
+
+    if not frames:
+        return np.zeros(0, dtype="float32")
+
+    result = np.concatenate(frames)
+    # Trim trailing silence, keep a small buffer for context
+    last_speech_sample = len(result) - (silence_chunks * chunk_size)
+    buffer_samples = int(sample_rate * 0.3)
+    return result[: last_speech_sample + buffer_samples]
