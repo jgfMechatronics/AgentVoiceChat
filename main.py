@@ -183,8 +183,8 @@ Examples:
     )
     parser.add_argument(
         "--whisper-model",
-        default="base",
-        choices=["tiny", "base", "small", "medium", "large"],
+        default="large-v3-turbo",
+        choices=["tiny", "base", "small", "medium", "large", "large-v3-turbo"],
         help="Whisper model size (default: base)",
     )
     parser.add_argument(

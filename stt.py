@@ -17,13 +17,16 @@ _model: WhisperModel | None = None
 def _detect_device() -> tuple[str, str]:
     """Return (device, compute_type) for the best available hardware.
 
-    Tries CUDA first; falls back to CPU.
+    Tries CUDA first with a probe load to verify libraries are present;
+    falls back to CPU if CUDA is unavailable or libraries are missing.
     Returns:
-        ("cuda", "float16") if GPU is available, else ("cpu", "int8").
+        ("cuda", "float16") if GPU is usable, else ("cpu", "int8").
     """
     try:
         import ctranslate2
         if ctranslate2.get_cuda_device_count() > 0:
+            # Probe: actually try allocating on CUDA to catch missing libs
+            ctranslate2.StorageView([1], ctranslate2.DataType.int8, ctranslate2.Device.cuda)
             return "cuda", "float16"
     except Exception:
         pass
