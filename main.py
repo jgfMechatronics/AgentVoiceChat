@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+import threading
+import time
 
 from config import VoiceChatConfig
 from audio import record_until_enter
@@ -20,10 +22,25 @@ from agent.letta import LettaAdapter
 
 # Audio feedback tones — gracefully degrade if not implemented yet
 try:
-    from audio import play_tone_transcribed, play_tone_synthesizing, play_tone_speaking
+    from audio import (
+        play_tone_listening_start,
+        play_tone_listening_stop,
+        play_tone_transcribed,
+        play_tone_synthesizing,
+        play_tone_speaking,
+        play_tone_paused,
+        play_tone_resumed,
+    )
     TONES_AVAILABLE = True
 except ImportError:
     TONES_AVAILABLE = False
+
+# Keyboard listener for pause hotkey — gracefully degrade if pynput not available
+try:
+    from pynput import keyboard as pynput_keyboard
+    HOTKEY_AVAILABLE = True
+except ImportError:
+    HOTKEY_AVAILABLE = False
 
 # VAD recording — gracefully degrade if not implemented yet
 try:
@@ -34,6 +51,61 @@ except ImportError:
 
 # Default speech rate - +20% faster than normal for better conversational flow
 DEFAULT_RATE = "+20%"
+
+# Pause hotkey (spacebar by default)
+PAUSE_KEY = pynput_keyboard.Key.space if HOTKEY_AVAILABLE else None
+
+
+class PauseController:
+    """Manages pause state with keyboard listener."""
+
+    def __init__(self):
+        self._paused = threading.Event()
+        self._listener = None
+
+    @property
+    def is_paused(self) -> bool:
+        return self._paused.is_set()
+
+    def toggle(self) -> bool:
+        """Toggle pause state. Returns new paused state."""
+        if self._paused.is_set():
+            self._paused.clear()
+            return False
+        else:
+            self._paused.set()
+            return True
+
+    def wait_if_paused(self) -> None:
+        """Block until unpaused. Returns immediately if not paused."""
+        while self._paused.is_set():
+            time.sleep(0.1)
+
+    def start_listener(self) -> None:
+        """Start background keyboard listener for pause hotkey."""
+        if not HOTKEY_AVAILABLE:
+            return
+
+        def on_press(key):
+            if key == PAUSE_KEY:
+                now_paused = self.toggle()
+                if now_paused:
+                    print("\n⏸️  PAUSED (press Space to resume)")
+                    if TONES_AVAILABLE:
+                        play_tone_paused()
+                else:
+                    print("▶️  RESUMED")
+                    if TONES_AVAILABLE:
+                        play_tone_resumed()
+
+        self._listener = pynput_keyboard.Listener(on_press=on_press)
+        self._listener.daemon = True
+        self._listener.start()
+
+    def stop_listener(self) -> None:
+        """Stop the keyboard listener."""
+        if self._listener:
+            self._listener.stop()
 
 
 
@@ -55,6 +127,7 @@ async def voice_chat_loop(
 ) -> None:
     """Main voice chat loop."""
     backend = LettaAdapter(config.letta_base_url)
+    pause_ctrl = PauseController()
 
     print("\n" + "=" * 50)
     print("VoiceChat - Voice interface for Letta agents")
@@ -62,7 +135,12 @@ async def voice_chat_loop(
     print(f"Agent ID: {config.agent_id}")
     print(f"Voice: {config.voice}")
     print(f"Whisper model: {config.whisper_model}")
+    if HOTKEY_AVAILABLE:
+        print("Pause hotkey: Space")
     print("=" * 50)
+
+    # Start keyboard listener for pause hotkey
+    pause_ctrl.start_listener()
 
     # Send preamble to agent (one-time on connect)
     print("📡 Connecting to agent...")
@@ -86,17 +164,28 @@ async def voice_chat_loop(
 
     while True:
         try:
+            # Check if paused before starting to listen
+            pause_ctrl.wait_if_paused()
+
             if use_vad:
                 # VAD mode: hands-free, auto-detect speech end
+                if TONES_AVAILABLE:
+                    play_tone_listening_start()
                 print("🎙️  Listening... (speak, then pause to send)")
                 audio = record_with_vad(
                     sample_rate=config.sample_rate,
                     silence_seconds=vad_silence_seconds,
                 )
+                if TONES_AVAILABLE:
+                    play_tone_listening_stop()
             else:
                 # Push-to-talk mode: Enter to start/stop
                 input("🎙️  [Press Enter to start recording]")
+                if TONES_AVAILABLE:
+                    play_tone_listening_start()
                 audio = record_until_enter(config.sample_rate)
+                if TONES_AVAILABLE:
+                    play_tone_listening_stop()
 
             # Check if we got enough audio
             duration = len(audio) / config.sample_rate
@@ -122,6 +211,7 @@ async def voice_chat_loop(
             if text.lower().strip() in ("quit", "exit", "goodbye", "bye"):
                 print("👋 Goodbye!")
                 await speak("Goodbye!", config.voice, rate)
+                pause_ctrl.stop_listener()
                 break
 
             # Send to agent (tagged so agent knows it's voice chat)
@@ -143,6 +233,7 @@ async def voice_chat_loop(
 
         except KeyboardInterrupt:
             print("\n👋 Interrupted. Goodbye!")
+            pause_ctrl.stop_listener()
             break
         except Exception as e:
             print(f"❌ Error: {e}")

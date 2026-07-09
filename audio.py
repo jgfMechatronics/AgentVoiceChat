@@ -80,6 +80,18 @@ def _play_tone(frequency: float, duration: float, volume: float = 0.25) -> None:
     sd.wait()
 
 
+def play_tone_listening_start() -> None:
+    """Rising chirp: started listening for speech."""
+    _play_tone(frequency=440, duration=0.06)
+    _play_tone(frequency=660, duration=0.06)  # rising — "I'm listening"
+
+
+def play_tone_listening_stop() -> None:
+    """Falling blip: stopped listening, processing."""
+    _play_tone(frequency=660, duration=0.05)
+    _play_tone(frequency=440, duration=0.05)  # falling — "got it"
+
+
 def play_tone_transcribed() -> None:
     """Short ping: transcription complete, sending to agent."""
     _play_tone(frequency=880, duration=0.08)  # A5 — clean "done" signal
@@ -94,6 +106,20 @@ def play_tone_speaking() -> None:
     """Two-pulse rising chirp: speech about to start playing."""
     _play_tone(frequency=880, duration=0.05)
     _play_tone(frequency=1100, duration=0.07)  # rising — "here it comes"
+
+
+def play_tone_paused() -> None:
+    """Descending three-note: entering paused state."""
+    _play_tone(frequency=660, duration=0.08)
+    _play_tone(frequency=550, duration=0.08)
+    _play_tone(frequency=440, duration=0.12)  # descending — "going quiet"
+
+
+def play_tone_resumed() -> None:
+    """Ascending three-note: resuming from paused state."""
+    _play_tone(frequency=440, duration=0.08)
+    _play_tone(frequency=550, duration=0.08)
+    _play_tone(frequency=660, duration=0.12)  # ascending — "waking up"
 
 
 # ---------------------------------------------------------------------------
