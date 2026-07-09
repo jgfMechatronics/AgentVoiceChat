@@ -25,8 +25,6 @@ def _detect_device() -> tuple[str, str]:
     try:
         import ctranslate2
         if ctranslate2.get_cuda_device_count() > 0:
-            # Probe: actually try allocating on CUDA to catch missing libs
-            ctranslate2.StorageView([1], ctranslate2.DataType.int8, ctranslate2.Device.cuda)
             return "cuda", "float16"
     except Exception as e:
         print(f"⚠️  CUDA unavailable, falling back to CPU: {e}")
