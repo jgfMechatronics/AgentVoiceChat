@@ -17,7 +17,7 @@ import time
 from config import VoiceChatConfig
 from audio import record_until_enter
 from stt import transcribe
-from tts_vibevoice import speak, init_engine as init_tts
+from tts import speak
 from agent.letta import LettaAdapter
 
 # Audio feedback tones — gracefully degrade if not implemented yet
@@ -50,7 +50,7 @@ except ImportError:
     VAD_AVAILABLE = False
 
 # Default speech rate - +20% faster than normal for better conversational flow
-# VibeVoice doesn't use rate adjustment (Edge TTS legacy)
+DEFAULT_RATE = "+20%"
 
 # Pause hotkey (Space — mpg123 keyboard disabled via stdin=/dev/null)
 PAUSE_KEY = pynput_keyboard.Key.space if HOTKEY_AVAILABLE else None
@@ -118,7 +118,7 @@ VOICE_CHAT_TAG = "[VoiceChat]"
 
 async def voice_chat_loop(
     config: VoiceChatConfig,
-    rate: str | None = None,  # Unused — kept for compat
+    rate: str = DEFAULT_RATE,
     use_vad: bool = False,
     vad_silence_seconds: float = 4.0,
 ) -> None:
@@ -253,12 +253,11 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-    # Talk to Opus (default voice: Emma)
+    # Talk to Opus (default voice)
     python main.py --agent-id agent-97fff6de-4d5e-4820-b459-0918489b0a02
 
-    # Try different voices
-    python main.py --agent-id <id> --voice Mike
-    python main.py --agent-id <id> --voice Carter
+    # Talk to Sonnet with their voice
+    python main.py --agent-id agent-ed4e2792-d2d9-45c3-8646-1eb57113d35f --voice en-GB-SoniaNeural
 
     # Use a smaller Whisper model for faster transcription
     python main.py --agent-id <id> --whisper-model tiny
@@ -271,9 +270,13 @@ Examples:
     )
     parser.add_argument(
         "--voice",
-        default="Emma",
-        choices=["Emma", "Mike", "Carter", "Davis", "Frank", "Grace"],
-        help="VibeVoice voice preset (default: Emma)",
+        default="en-US-JennyNeural",
+        help="Edge TTS voice name (default: en-US-JennyNeural / Opus's voice)",
+    )
+    parser.add_argument(
+        "--speed",
+        default=DEFAULT_RATE,
+        help="Speech rate adjustment, e.g. '+20%%', '+50%%', '-10%%' (default: +20%%)",
     )
     parser.add_argument(
         "--whisper-model",
@@ -312,16 +315,11 @@ Examples:
         whisper_model=args.whisper_model,
     )
 
-    # Initialize TTS with selected voice
-    import os
-    voice_path = os.path.join(os.path.dirname(__file__), "voices", f"en-{args.voice}_{'woman' if args.voice in ('Emma', 'Grace') else 'man'}.pt")
-    init_tts(voice_path=voice_path)
-
     # Run the async loop
     try:
         asyncio.run(voice_chat_loop(
             config,
-            rate=None,  # Rate not used with VibeVoice
+            rate=args.speed,
             use_vad=args.vad,
             vad_silence_seconds=args.vad_silence_seconds,
         ))
