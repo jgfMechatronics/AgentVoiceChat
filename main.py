@@ -297,7 +297,7 @@ Examples:
     parser.add_argument(
         "--vad-silence-seconds",
         type=float,
-        default=4.0,
+        default=2.0,
         help="Seconds of silence to end recording in VAD mode (default: 4.0)",
     )
 
