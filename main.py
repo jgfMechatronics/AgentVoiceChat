@@ -17,7 +17,7 @@ import time
 from config import VoiceChatConfig
 from audio import record_until_enter
 from stt import transcribe
-from tts import speak
+from tts_vibevoice import speak
 from agent.letta import LettaAdapter
 
 # Audio feedback tones — gracefully degrade if not implemented yet

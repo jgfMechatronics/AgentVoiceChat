@@ -9,6 +9,8 @@ dependencies = [
     "httpx>=0.28.1",
     "pynput>=1.8.1",
     "sounddevice>=0.5.5",
+    "soundfile>=0.13.1",
+    "vibevoice @ file:///home/gossf/git/VibeVoice",
 ]
 
 [dependency-groups]
